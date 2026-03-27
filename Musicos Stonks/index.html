@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html> 
+<head>
+  <title>Musicos Stonks</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2ecc71">
+  <style>
+  body {
+    font-family: Arial;
+    padding: 15px;
+    background: #f5f5f5;
+  }
+
+  h2 {
+    text-align: center;
+  }
+
+  .formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  input, select {
+    padding: 12px;
+    font-size: 16px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+  }
+
+  .botones {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  button {
+    flex: 1;
+    padding: 15px;
+    font-size: 16px;
+    border: none;
+    border-radius: 10px;
+    color: white;
+  }
+
+  .ingreso {
+    background: #2ecc71;
+  }
+
+  .egreso {
+    background: #e74c3c;
+  }
+
+  ul {
+    margin-top: 15px;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    background: white;
+    padding: 10px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+}
+
+    .totales {
+  background: white;
+  padding: 10px;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+
+.totales {
+  display: flex;
+  flex-direction: row; /* 👈 fuerza horizontal */
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.total-item {
+  flex: 1;
+  background: white;
+  padding: 15px;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.total-item p {
+  font-size: 20px; /* 👈 más grande */
+  font-weight: bold;
+  margin: 5px 0;
+}
+.filtros {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.filtros button {
+  flex: 1;
+  padding: 10px;
+  border-radius: 8px;
+  border: none;
+  background: #ddd;
+  font-weight: bold;
+}
+
+#filtroPersona {
+  margin-top: 10px;
+  width: 100%;
+}
+
+#filtroFecha {
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+}
+</style>
+</head>
+  <script type="module">
+    
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCMkHzsDMEQrnMKB-LN_YTvFB_RB8RFqRM",
+      authDomain: "finanzas-ministerio.firebaseapp.com",
+      projectId: "finanzas-ministerio"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+let filtroActual = "todos";
+let personaFiltro = "todas";
+let fechaFiltro = "";
+
+window.filtrar = function(tipo) {
+  filtroActual = tipo;
+  cargarDatos();
+};
+
+window.filtrarPersona = function() {
+  personaFiltro = document.getElementById("filtroPersona").value;
+  cargarDatos();
+};
+
+window.filtrarFecha = function() {
+  fechaFiltro = document.getElementById("filtroFecha").value;
+  cargarDatos();
+};
+
+     async function cargarOpciones() {
+  const selectPersona = document.getElementById("persona");
+  const selectCategoria = document.getElementById("categoria");
+
+  // limpiar antes (MUY IMPORTANTE)
+  selectPersona.innerHTML = '<option value="">Seleccionar persona</option>';
+  selectCategoria.innerHTML = '<option value="">Seleccionar categoría</option>';
+
+  const personasSnap = await getDocs(collection(db, "personas"));
+personasSnap.forEach((doc) => {
+  const data = doc.data();
+
+  if (!data.nombre) return;
+
+  const option = document.createElement("option");
+
+  // 👇 guardamos TODO en el value
+  option.value = JSON.stringify({
+    nombre: data.nombre,
+    red: data.red || ""
+  });
+
+  // 👇 lo que ve el usuario
+  option.textContent = data.red
+    ? data.nombre + " (" + data.red + ")"
+    : data.nombre;
+
+  selectPersona.appendChild(option);
+});
+
+  const categoriasSnap = await getDocs(collection(db, "categorias"));
+  categoriasSnap.forEach((doc) => {
+    const option = document.createElement("option");
+    option.value = doc.data().nombre;
+    option.textContent = doc.data().nombre;
+    selectCategoria.appendChild(option);
+  });
+  const filtroPersonaSelect = document.getElementById("filtroPersona");
+
+// limpiar
+filtroPersonaSelect.innerHTML = '<option value="todas">Todas las personas</option>';
+
+personasSnap.forEach((doc) => {
+  const data = doc.data();
+  if (!data.nombre) return;
+
+  const option = document.createElement("option");
+  option.value = data.nombre;
+  option.textContent = data.nombre;
+
+  filtroPersonaSelect.appendChild(option);
+});
+}
+
+   window.agregarIngreso = async function() {
+  const monto = document.getElementById("monto").value;
+const categoria = document.getElementById("categoria").value;
+const fecha = document.getElementById("fecha").value;
+const metodo = document.getElementById("metodo").value;
+const cuenta = document.getElementById("cuenta").value;
+const descripcion = document.getElementById("descripcion").value;
+
+// 👇 NUEVA FORMA SEGURA
+let persona = "";
+let red = "";
+
+const personaValue = document.getElementById("persona").value;
+
+if (personaValue) {
+  const personaData = JSON.parse(personaValue);
+  persona = personaData.nombre;
+  red = personaData.red;
+}
+
+ await addDoc(collection(db, "movimientos"), {
+  tipo: "ingreso",
+  monto: Number(monto),
+  persona,
+  red,
+  categoria,
+  fecha,
+  metodo,
+  cuenta,
+  descripcion
+});
+
+  document.getElementById("monto").value = "";
+document.getElementById("persona").selectedIndex = 0;
+document.getElementById("categoria").selectedIndex = 0;
+
+  cargarDatos()
+
+}
+
+window.agregarEgreso = async function() {
+  const monto = document.getElementById("monto").value;
+  const categoria = document.getElementById("categoria").value;
+  const fecha = document.getElementById("fecha").value;
+  const metodo = document.getElementById("metodo").value;
+  const cuenta = document.getElementById("cuenta").value;
+  const descripcion = document.getElementById("descripcion").value;
+
+  await addDoc(collection(db, "movimientos"), {
+    tipo: "egreso",
+    monto: Number(monto),
+    categoria,
+    fecha,
+    metodo,
+    cuenta,
+    descripcion
+  });
+
+  document.getElementById("monto").value = "";
+  document.getElementById("categoria").selectedIndex = 0;
+
+  cargarDatos();
+}
+
+  async function cargarDatos() {
+  const lista = document.getElementById("lista");
+  lista.innerHTML = "";
+
+  let totalIngresos = 0;
+  let totalEgresos = 0;
+
+  const querySnapshot = await getDocs(collection(db, "movimientos"));
+
+let movimientos = [];
+
+querySnapshot.forEach((doc) => {
+  movimientos.push(doc.data());
+});
+
+// 🔥 ORDENAR POR FECHA (más nuevo arriba)
+movimientos.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+
+  movimientos.forEach((data) => {
+  // 🔴 FILTRO POR TIPO
+  if (filtroActual !== "todos" && data.tipo !== filtroActual) {
+    return;
+  }
+
+  // 🔵 FILTRO POR PERSONA
+  if (
+    personaFiltro !== "todas" &&
+    (!data.persona || data.persona !== personaFiltro)
+  ) {
+    return;
+  }
+
+  if (fechaFiltro && data.fecha !== fechaFiltro) {
+  return;
+}
+
+  // ✅ RECIÉN ACÁ se crea el elemento
+ const item = document.createElement("li");
+
+item.innerHTML = `
+  <strong>${data.tipo === "ingreso" ? "🟢" : "🔴"} $${data.monto}</strong><br>
+  <small>${data.persona || "General"} | ${data.categoria}</small><br>
+  <small>${data.fecha}</small>
+`;
+
+  lista.appendChild(item);
+
+  // 💰 SUMAS
+  if (data.tipo === "ingreso") {
+    totalIngresos += data.monto;
+  } else if (data.tipo === "egreso") {
+    totalEgresos += data.monto;
+  }
+});
+
+  const totalGeneral = totalIngresos - totalEgresos;
+
+  document.getElementById("totalIngresos").textContent = totalIngresos;
+  document.getElementById("totalEgresos").textContent = totalEgresos;
+  document.getElementById("totalGeneral").textContent = totalGeneral;
+}
+
+   window.onload = () => {
+  cargarDatos();
+  cargarOpciones();
+};
+  </script>
+  <body>
+
+  <h2>💰 Finanzas Ministerio</h2>
+
+ <div class="formulario">
+
+  <input type="number" id="monto" placeholder="Monto">
+
+  <select id="persona">
+    <option value="">Seleccionar persona</option>
+  </select>
+
+  <select id="categoria">
+    <option value="">Seleccionar categoría</option>
+  </select>
+
+  <div class="seccion">
+    <input type="date" id="fecha">
+
+    <select id="metodo">
+      <option value="">Método</option>
+      <option>Efectivo</option>
+      <option>Transferencia</option>
+    </select>
+
+    <select id="cuenta">
+      <option value="">Cuenta</option>
+      <option>Musicos</option>
+      <option>Fundacion</option>
+      <option>FH.CDD</option>
+    </select>
+
+    <input type="text" id="descripcion" placeholder="Descripción">
+  </div>
+
+  <div class="botones">
+    <button onclick="agregarIngreso()" class="ingreso">➕ Ingreso</button>
+    <button onclick="agregarEgreso()" class="egreso">➖ Egreso</button>
+  </div>
+
+  <div class="totales">
+  <div class="total-item">
+    <span>💰</span>
+    <p id="totalGeneral">0</p>
+    <small>Total</small>
+  </div>
+
+  <div class="total-item">
+    <span>🟢</span>
+    <p id="totalIngresos">0</p>
+    <small>Ingresos</small>
+  </div>
+
+  <div class="total-item">
+    <span>🔴</span>
+    <p id="totalEgresos">0</p>
+    <small>Egresos</small>
+  </div>
+</div>
+
+<select id="filtroPersona" onchange="filtrarPersona()">
+  <option value="todas">Todas las personas</option>
+</select>
+
+<input type="date" id="filtroFecha" onchange="filtrarFecha()">
+
+<div class="filtros">
+  <button onclick="filtrar('todos')">Todos</button>
+  <button onclick="filtrar('ingreso')">Ingresos</button>
+  <button onclick="filtrar('egreso')">Egresos</button>
+</div>
+
+  <h3>Movimientos</h3>
+
+  <ul id="lista"></ul>
+</body>
+</html>
